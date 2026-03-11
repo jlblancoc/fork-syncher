@@ -1,0 +1,6 @@
+# fork-sync configuration
+# Place this file at the root of your private fork, alongside fork-sync.py
+# Lines starting with # are ignored.
+
+upstream_url    = https://github.com/ORIGINAL_OWNER/ORIGINAL_REPO.git
+upstream_branch = main
