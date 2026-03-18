@@ -126,11 +126,23 @@ def current_branch() -> str:
 
 UPSTREAM_REMOTE = "upstream"
 
+def _github_canonical(url: str) -> str:
+    """Normalize GitHub HTTPS and SSH URLs to a common form for comparison."""
+    # SSH: git@github.com:OWNER/REPO.git  →  github.com/OWNER/REPO
+    if url.startswith("git@github.com:"):
+        path = url[len("git@github.com:"):]
+    # HTTPS: https://github.com/OWNER/REPO.git  →  github.com/OWNER/REPO
+    elif url.startswith("https://github.com/"):
+        path = url[len("https://github.com/"):]
+    else:
+        return url
+    return "github.com/" + path.removesuffix(".git")
+
 def ensure_upstream_remote(url: str) -> None:
     remotes = git_out("remote").splitlines()
     if UPSTREAM_REMOTE in remotes:
         existing_url = git_out("remote", "get-url", UPSTREAM_REMOTE)
-        if existing_url != url:
+        if existing_url != url and _github_canonical(existing_url) != _github_canonical(url):
             warn(
                 f"Remote '{UPSTREAM_REMOTE}' already exists but points to a different URL:\n"
                 f"    existing : {existing_url}\n"
@@ -207,9 +219,12 @@ def display_commit_list(commits: list[dict]) -> None:
         row = f"  {YELLOW}{c_['short']:>7}{RESET}  {subj:<{max(subject_w,10)}}  {DIM}{author:<18}  {c_['when']}{RESET}"
         print(row)
 
+DIFF_EXCLUDE = [".fork-sync", "fork-sync.py"]
+
 def get_diff(upstream_branch: str) -> str:
     ref = upstream_ref(upstream_branch)
-    return git_out("diff", "HEAD", ref)
+    exclude_args = [f":(exclude){f}" for f in DIFF_EXCLUDE]
+    return git_out("diff", "HEAD", ref, "--", ".", *exclude_args)
 
 def colorise_diff(diff: str) -> str:
     """Add ANSI colour to a plain diff string."""
